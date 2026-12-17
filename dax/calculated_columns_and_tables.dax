@@ -1,0 +1,473 @@
+// Calculated columns and calculated tables
+
+// Table: Dim_Product
+Dim_Product[Shelf Life Band] =
+    SWITCH(
+        TRUE(),
+    
+        Dim_Product[ShelfLifeDays] <= 7,
+            "Ultra Short",
+    
+        Dim_Product[ShelfLifeDays] <= 30,
+            "Short",
+    
+        Dim_Product[ShelfLifeDays] <= 90,
+            "Medium",
+    
+        "Long"
+    )
+
+// Table: Dim_Product
+Dim_Product[Storage Type] =
+    SWITCH(
+        TRUE(),
+    
+        Dim_Product[Category] = "Frozen",
+            "Cold Storage",
+    
+        Dim_Product[Category] = "Dairy",
+            "Temperature Controlled",
+    
+        "Ambient"
+    )
+
+// Table: Dim_Product
+Dim_Product[Product Risk Category] =
+    SWITCH(
+        TRUE(),
+    
+        Dim_Product[Category]
+            IN {"Frozen","Bakery"},
+            "High Risk",
+    
+        Dim_Product[Category]
+            IN {"Dairy","Fresh Food"},
+            "Medium Risk",
+    
+        "Low Risk"
+    )
+
+// Table: Fact_Orders
+Fact_Orders[Delay Days] =
+    DATEDIFF(
+        Fact_Orders[RequiredDate],
+        Fact_Orders[ShipDate],
+        DAY
+    )
+
+// Table: Fact_Orders
+Fact_Orders[Delivery Status] =
+    IF(
+        Fact_Orders[Delay Days] > 0,
+        "Late",
+        "On Time"
+    )
+
+// Table: Fact_Orders
+Fact_Orders[Delay Bucket] =
+    SWITCH(
+        TRUE(),
+    
+        Fact_Orders[Delay Days] <= 0,
+            "On Time",
+    
+        Fact_Orders[Delay Days] <= 2,
+            "1-2 Days",
+    
+        Fact_Orders[Delay Days] <= 5,
+            "3-5 Days",
+    
+        Fact_Orders[Delay Days] <= 10,
+            "6-10 Days",
+    
+        "10+ Days"
+    )
+
+// Table: Fact_Orders
+Fact_Orders[OTIF Status] =
+    IF(
+        Fact_Orders[OTIF_Flag] = 1,
+        "OTIF Met",
+        "OTIF Failed"
+    )
+
+// Table: Fact_Orders
+Fact_Orders[Order Risk Status] =
+    SWITCH(
+        TRUE(),
+    
+        Fact_Orders[StockoutFlag] = 1
+            && Fact_Orders[LateDays] > 5,
+            "Critical",
+    
+        Fact_Orders[LateDays] > 5,
+            "High Risk",
+    
+        Fact_Orders[LateDays] > 0,
+            "Medium Risk",
+    
+        "Healthy"
+    )
+
+// Table: Fact_Orders
+Fact_Orders[Return Status] =
+    IF(
+        Fact_Orders[ReturnQty] > 0,
+        "Returned",
+        "No Return"
+    )
+
+// Table: Fact_Orders
+Fact_Orders[Quality Status] =
+    IF(
+        Fact_Orders[QualityIssueFlag] = 1,
+        "Quality Issue",
+        "No Issue"
+    )
+
+// Table: Fact_Orders
+Fact_Orders[Waste Status] =
+    SWITCH(
+        TRUE(),
+    
+        Fact_Orders[WasteQty] >= 100,
+            "Critical Waste",
+    
+        Fact_Orders[WasteQty] >= 50,
+            "High Waste",
+    
+        Fact_Orders[WasteQty] > 0,
+            "Low Waste",
+    
+        "No Waste"
+    )
+
+// Table: Fact_Orders
+Fact_Orders[Profitability Band] =
+    VAR Margin =
+    DIVIDE(
+        Fact_Orders[Revenue]
+            - Fact_Orders[COGS],
+        Fact_Orders[Revenue]
+    )
+    
+    RETURN
+    
+    SWITCH(
+        TRUE(),
+    
+        Margin >= 0.40,
+            "High Margin",
+    
+        Margin >= 0.25,
+            "Medium Margin",
+    
+        Margin >= 0.10,
+            "Low Margin",
+    
+        "Negative/Very Low"
+    )
+
+// Table: Fact_Orders
+Fact_Orders[Order Value Band] =
+    SWITCH(
+        TRUE(),
+    
+        Fact_Orders[Revenue] >= 5000,
+            "Enterprise",
+    
+        Fact_Orders[Revenue] >= 2000,
+            "Large",
+    
+        Fact_Orders[Revenue] >= 500,
+            "Medium",
+    
+        "Small"
+    )
+
+// Table: Fact_Orders
+Fact_Orders[Operational Failure Type] =
+    SWITCH(
+        TRUE(),
+    
+        Fact_Orders[LateDays] > 0
+            && Fact_Orders[StockoutFlag] = 1,
+            "Delivery + Stockout",
+    
+        Fact_Orders[LateDays] > 0
+            && Fact_Orders[ReturnQty] > 0,
+            "Delivery + Returns",
+    
+        Fact_Orders[StockoutFlag] = 1
+            && Fact_Orders[WasteQty] > 0,
+            "Stockout + Waste",
+    
+        Fact_Orders[LateDays] > 0,
+            "Late Deliveries",
+    
+        Fact_Orders[StockoutFlag] = 1,
+            "Stockouts",
+    
+        Fact_Orders[ReturnQty] > 0,
+            "Returns",
+    
+        Fact_Orders[WasteQty] > 0,
+            "Waste",
+    
+        "Healthy"
+    )
+
+// Table: Inventory_Snapshots
+Inventory_Snapshots[Inventory Risk Flag] =
+    IF(
+        Inventory_Snapshots[OpeningStock]
+            <= Inventory_Snapshots[ReorderPoint],
+        1,
+        0
+    )
+
+// Table: Inventory_Snapshots
+Inventory_Snapshots[Inventory Health Status] =
+    SWITCH(
+        TRUE(),
+    
+        Inventory_Snapshots[OpeningStock]
+            <= Inventory_Snapshots[ReorderPoint],
+            "Critical",
+    
+        Inventory_Snapshots[OpeningStock]
+            <= Inventory_Snapshots[ReorderPoint] * 1.2,
+            "Warning",
+    
+        "Healthy"
+    )
+
+// Table: Inventory_Snapshots
+Inventory_Snapshots[Inventory Coverage Band] =
+    VAR Coverage =
+    DIVIDE(
+        Inventory_Snapshots[OpeningStock],
+        Inventory_Snapshots[ShippedQty]
+    ) * 30
+    
+    RETURN
+    
+    SWITCH(
+        TRUE(),
+    
+        Coverage <= 7,
+            "Critical",
+    
+        Coverage <= 15,
+            "Low",
+    
+        Coverage <= 30,
+            "Healthy",
+    
+        "Excess"
+    )
+
+// Table: Inventory_Snapshots
+Inventory_Snapshots[Expiry Risk Status] =
+    SWITCH(
+        TRUE(),
+    
+        Inventory_Snapshots[ExpiredQty] >= 100,
+            "Critical",
+    
+        Inventory_Snapshots[ExpiredQty] >= 50,
+            "High",
+    
+        Inventory_Snapshots[ExpiredQty] > 0,
+            "Moderate",
+    
+        "Healthy"
+    )
+
+// Table: Inventory_Snapshots
+Inventory_Snapshots[Stock Movement Status] =
+    SWITCH(
+        TRUE(),
+    
+        Inventory_Snapshots[ShippedQty] >= 1000,
+            "Fast Moving",
+    
+        Inventory_Snapshots[ShippedQty] >= 300,
+            "Medium Moving",
+    
+        "Slow Moving"
+    )
+
+// Table: Dim_Warehouse
+Dim_Warehouse[Capacity Utilization Band] =
+    SWITCH(
+        TRUE(),
+    
+        Dim_Warehouse[CapacityPallets] >= 10000,
+            "Mega DC",
+    
+        Dim_Warehouse[CapacityPallets] >= 5000,
+            "Regional DC",
+    
+        "Local DC"
+    )
+
+// Table: Dim_Warehouse
+Dim_Warehouse[Warehouse Type] =
+    IF(
+        Dim_Warehouse[ColdStorageFlag] = 1,
+        "Cold Chain",
+        "Standard"
+    )
+
+// Table: Dim_Supplier
+Dim_Supplier[Supplier Risk Tier] =
+    SWITCH(
+        TRUE(),
+    
+        Dim_Supplier[Reliability Pct] >= 97,
+            "Low Risk",
+    
+        Dim_Supplier[Reliability Pct] >= 92,
+            "Medium Risk",
+    
+        "High Risk"
+    )
+
+// Table: Dim_Supplier
+Dim_Supplier[Lead Time Band] =
+    SWITCH(
+        TRUE(),
+    
+        Dim_Supplier[PlannedLeadTimeDays] <= 3,
+            "Fast",
+    
+        Dim_Supplier[PlannedLeadTimeDays] <= 7,
+            "Standard",
+    
+        "Slow"
+    )
+
+// Calculated table
+'Dim_Date' =
+    ADDCOLUMNS(
+        CALENDAR(DATE(2024,1,1), DATE(2025,12,31)),
+        "Year", YEAR([Date]),
+        "Month", FORMAT([Date], "MMM"),
+        "Month Number", MONTH([Date]),
+        "Quarter", "Q" & FORMAT([Date], "Q"),
+        "Year-Month", FORMAT([Date], "YYYY-MMM"),
+        "Week", WEEKNUM([Date]),
+        "Day Name", FORMAT([Date], "DDD"),
+        "IsWeekend", WEEKDAY([Date],2) >= 6,
+        "Month Start", DATE(YEAR([Date]), MONTH([Date]), 1)
+    )
+
+// Calculated table
+'Parameter' =
+    {
+        ("Revenue", NAMEOF('Calculated Measures'[Revenue]), 0),
+        ("Gross Profit", NAMEOF('Calculated Measures'[Gross Profit]), 1),
+        ("OTIF %", NAMEOF('Calculated Measures'[OTIF %]), 2)
+    }
+
+// Calculated table
+'Operational Issues' =
+    DATATABLE(
+        "Issue Type", STRING,
+        {
+            {"Late Deliveries"},
+            {"Stockouts"},
+            {"Returns"},
+            {"Waste"},
+            {"Quality Issues"}
+        }
+    )
+
+// Calculated table
+'Financial Bridge' =
+    DATATABLE(
+        "Step", STRING,
+        "Sort", INTEGER,
+        {
+            {"Revenue",1},
+            {"COGS",2},
+            {"Returns",3},
+            {"Waste",4},
+            {"Delayed Revenue",5},
+            {"Revenue at Risk",6},
+            {"Gross Profit",7}
+        }
+    )
+
+// Calculated table
+'Parameter 2' =
+    {
+        ("Late Delivery Rate", NAMEOF('Calculated Measures'[Late Delivery Rate]), 0),
+        ("Stockout Rate", NAMEOF('Calculated Measures'[Stockout Rate]), 1),
+        ("Return Rate", NAMEOF('Calculated Measures'[Return Rate]), 2)
+    }
+
+// Calculated table
+'Parameter 3' =
+    {
+        ("Late Orders", NAMEOF('Calculated Measures'[Late Orders]), 0),
+        ("Stockout Orders", NAMEOF('Calculated Measures'[Stockout Orders]), 1),
+        ("Revenue", NAMEOF('Calculated Measures'[Revenue]), 2),
+        ("Risk Score", NAMEOF('Calculated Measures'[Operational Risk Score]), 3)
+    }
+
+// Calculated table
+'Parameter 4' =
+    {
+        ("Late Orders", NAMEOF('Calculated Measures'[Late Orders]), 0),
+        ("Stockout Rate", NAMEOF('Calculated Measures'[Stockout Rate]), 1),
+        ("Operational Risk Score", NAMEOF('Calculated Measures'[Operational Risk Score]), 2)
+    }
+
+// Calculated table
+'Parameter 5' =
+    {
+        ("Closing Stock", NAMEOF('Calculated Measures'[Closing Stock],0),
+        ("Inventory Risk Rate", NAMEOF('Calculated Measures'[Inventory Risk Rate]), 1),
+        ("Expiry Risk Rate", NAMEOF('Calculated Measures'[Expiry Risk Rate]), 2)
+    }
+
+// Calculated table
+'Parameter 6' =
+    {
+        ("Closing Stock", NAMEOF('Calculated Measures'[Closing Stock]), 0),
+        ("Inventory Risk Rate", NAMEOF('Calculated Measures'[Inventory Risk Rate]), 1),
+        ("Expiry Risk Rate", NAMEOF('Calculated Measures'[Expiry Risk Rate]), 2)
+    }
+
+// Calculated table
+'Inventory Flow' =
+    DATATABLE(
+        "Flow", STRING,
+        {
+            {"Opening Stock"},
+            {"Received Qty"},
+            {"Shipped Qty"},
+            {"Stockout Impact"},
+            {"Expired Qty"},
+            {"Waste Qty"},
+            {"Closing Stock"}
+        }
+    )
+
+// Calculated table
+'Waterfall Steps' =
+    DATATABLE(
+        "Impact Type", STRING,
+        "Sequence", INTEGER,
+        {
+            {"Revenue",1},
+            {"Defect Loss",2},
+            {"Waste Cost",3},
+            {"Return Impact",4},
+            {"Late Delivery Impact",5},
+            {"Revenue at Risk",6},
+            {"Risk Adjusted Profit",7}
+        }
+    )

@@ -1,0 +1,765 @@
+// Supply Chain Analytics — DAX measures used by the published report
+// Extracted from the Power BI model (table 'Calculated Measures'). Grouped by the first
+// report page that uses each measure, directly or as a dependency. 99 of 222 model measures.
+
+// ======================================================================
+// OVERVIEW PAGE (38 measures)
+// ======================================================================
+
+[COGS] =
+    SUM(Fact_Orders[COGS])
+
+// Format: 0.0%;-0.0%;0.0%
+[Gross Margin %] =
+    DIVIDE([Gross Profit],[Revenue])
+
+[Gross Profit] =
+    [Revenue] - [COGS]
+
+[Gross Profit Direction] =
+    IF(
+        [Gross Profit MoM %] >= 0,
+        "▲",
+        "▼"
+    )
+
+[Gross Profit KPI Color] =
+    IF(
+        [Gross Profit MoM %] >= 0,
+        "#2E7D32",
+        "#D32F2F"
+    )
+
+// Format: 0.00%;-0.00%;0.00%
+[Gross Profit MoM %] =
+    DIVIDE(
+        [Gross Profit] - [Gross Profit PM],
+        [Gross Profit PM]
+    )
+
+[Gross Profit PM] =
+    CALCULATE(
+        [Gross Profit],
+        DATEADD(
+            Dim_Date[Date],
+            -1,
+            MONTH
+        )
+    )
+
+[Gross Profit Trend Label] =
+    [Gross Profit Direction]
+    &
+    " "
+    &
+    FORMAT(
+        [Gross Profit MoM %],
+        "0.0%"
+    )
+    &
+    " vs Last Month"
+
+// Format: 0.00%;-0.00%;0.00%
+[Late Delivery Rate] =
+    DIVIDE(
+        [Late Orders],
+        [Total Orders]
+    )
+
+// Format: 0
+[Late Orders] =
+    CALCULATE(
+        [Total Orders],
+        Fact_Orders[LateDays] > 0
+    )
+
+[Margin Leakage] =
+    [Returns Leakage] + [Waste Impact]
+
+// Format: 0.00%;-0.00%;0.00%
+[OTIF %] =
+    AVERAGE(Fact_Orders[OTIF_Flag])
+
+[OTIF Direction] =
+    IF(
+        [OTIF MoM Change] >= 0,
+        "▲",
+        "▼"
+    )
+
+[OTIF KPI Color] =
+    IF(
+        [OTIF MoM Change] >= 0,
+        "#2E7D32",
+        "#D32F2F"
+    )
+
+// Format: 0.00%;-0.00%;0.00%
+[OTIF MoM Change] =
+    [OTIF %] - [OTIF PM]
+
+[OTIF PM] =
+    CALCULATE(
+        [OTIF %],
+        DATEADD(
+            Dim_Date[Date],
+            -1,
+            MONTH
+        )
+    )
+
+[OTIF Trend Label] =
+    [OTIF Direction]
+    &
+    " "
+    &
+    FORMAT(
+        [OTIF MoM Change],
+        "0.0%"
+    )
+    &
+    " vs Last Month"
+
+[Operational Risk Score] =
+    (
+        [Late Delivery Rate] * 0.30 +
+        [Stockout Rate] * 0.25 +
+        [Return Rate] * 0.20 +
+        [Waste Impact] / [Revenue] * 0.15 +
+        [Quality Issue Rate] * 0.10
+    ) * 100
+
+[Quality Issue Rate] =
+    DIVIDE(
+        [Quality Issues],
+        [Total Orders]
+    )
+
+// Format: 0
+[Quality Issues] =
+    CALCULATE(
+        [Total Orders],
+        Fact_Orders[QualityIssueFlag] = 1
+    )
+
+// Format: 0
+[Return Orders] =
+    CALCULATE(
+        [Total Orders],
+        Fact_Orders[ReturnQty] > 0
+    )
+
+// Format: 0.00%;-0.00%;0.00%
+[Return Rate] =
+    DIVIDE(
+        [Return Orders],
+        [Total Orders]
+    )
+
+[Returns Leakage] =
+    SUMX(
+        Fact_Orders,
+        Fact_Orders[ReturnQty] * Fact_Orders[UnitPrice]
+    )
+
+[Revenue] =
+    SUM(Fact_Orders[Revenue])
+
+[Revenue Direction] =
+    IF(
+        [Revenue MoM %] >= 0,
+        "▲",
+        "▼"
+    )
+
+[Revenue KPI Color] =
+    IF(
+        [Revenue MoM %] >= 0,
+        "#2E7D32",
+        "#D32F2F"
+    )
+
+[Revenue MoM %] =
+    DIVIDE(
+        [Revenue] - [Revenue PM],
+        [Revenue PM]
+    )
+
+[Revenue PM] =
+    CALCULATE(
+        [Revenue],
+        DATEADD(
+            Dim_Date[Date],
+            -1,
+            MONTH
+        )
+    )
+
+[Revenue Status] =
+    SWITCH(
+        TRUE(),
+    
+        [Revenue MoM %] >= 0.05,
+        "Strong Growth",
+    
+        [Revenue MoM %] >= 0,
+        "Stable Growth",
+    
+        "Revenue Pressure"
+    )
+
+[Revenue Trend Label] =
+    [Revenue Direction]
+    &
+    " "
+    &
+    FORMAT(
+        [Revenue MoM %],
+        "0.0%"
+    )
+    &
+    " vs Last Month"
+
+[Revenue at Risk] =
+    CALCULATE(
+        [Revenue],
+        Fact_Orders[StockoutFlag] = 1
+    )
+
+// Format: 0
+[Stockout Orders] =
+    CALCULATE(
+        [Total Orders],
+        Fact_Orders[StockoutFlag] = 1
+    )
+
+// Format: 0.00%;-0.00%;0.00%
+[Stockout Rate] =
+    DIVIDE(
+        [Stockout Orders],
+        [Total Orders]
+    )
+
+// Format: 0
+[Total Orders] =
+    COUNTROWS(Fact_Orders)
+
+// Format: 0
+[Total Quantity] =
+    SUM(Fact_Orders[OrderQty])
+
+[Waste Impact] =
+    SUMX(
+        Fact_Orders,
+        Fact_Orders[WasteQty]
+            * Fact_Orders[UnitCost]
+    )
+
+// Format: 0
+[Waste Quantity] =
+    SUM(Fact_Orders[WasteQty])
+
+// Format: 0.0%;-0.0%;0.0%
+[Waste Rate] =
+    DIVIDE(
+        [Waste Quantity],
+        [Total Quantity]
+    )
+
+// ======================================================================
+// RISKS PAGE (25 measures)
+// ======================================================================
+
+[Average Late Days] =
+    AVERAGE(Fact_Orders[LateDays])
+
+[Inventory Status] =
+    SWITCH(
+        TRUE(),
+    
+        [Stockout Rate] > 0.10
+            && [Stockout MoM] > 0,
+            "Critical",
+    
+        [Stockout Rate] > 0.05
+            && [Stockout MoM] > 0,
+            "Watch",
+    
+        [Stockout MoM] <= 0,
+            "Stable",
+    
+        "Monitor"
+    )
+
+[Inventory Status Color] =
+    SWITCH(
+        [Inventory Status],
+    
+        "Critical", "#D32F2F",
+    
+        "Watch", "#F9A825",
+    
+        "Monitor", "#FB8C00",
+    
+        "Stable", "#2E7D32"
+    )
+
+[LABEL 1] =
+    "Late Orders"
+
+[Late Delivery Gap] =
+    [Late Delivery Rate]
+        - [Late Delivery Target]
+
+[Late Delivery KPI Label] =
+    "Target: ≤ " &
+    FORMAT([Late Delivery Rate Target], "0.0%") &
+    " | Gap: " &
+    FORMAT([Late Delivery Rate vs Target], "+0.0%;-0.0%;0.0%")
+
+[Late Delivery KPI Label Color] =
+    IF(
+        [Late Delivery Gap] > 0,
+        "#D32F2F",
+        "#2E7D32"
+    )
+
+[Late Delivery Rate Target] =
+    0.05
+
+[Late Delivery Rate vs Target] =
+    [Late Delivery Rate] - [Late Delivery Rate Target]
+
+[Late Delivery Status Color] =
+    SWITCH(
+        TRUE(),
+    
+        [Late Delivery Rate] > 0.10,
+            "#D32F2F",
+    
+        [Late Delivery Rate] > 0.05,
+            "#F9A825",
+    
+        "#2E7D32"
+    )
+
+[Late Delivery Target] =
+    0.05
+
+[Revenue Risk Gap] =
+    [Revenue at Risk]
+        - [Revenue Risk Threshold]
+
+[Revenue Risk KPI Label] =
+    "Threshold: ≤ "
+    &
+    FORMAT([Revenue Risk Threshold], "$#,0")
+    &
+    " | Gap: "
+    &
+    IF(
+        [Revenue Risk Gap] > 0,
+        "+",
+        ""
+    )
+    &
+    FORMAT([Revenue Risk Gap], "$#,0")
+
+[Revenue Risk KPI Label Color] =
+    IF(
+        [Revenue Risk Gap] > 0,
+        "#D32F2F",
+        "#2E7D32"
+    )
+
+// Format: 0
+[Revenue Risk Threshold] =
+    100000
+
+[Stockout Gap] =
+    [Stockout Rate]
+        - [Stockout Target]
+
+[Stockout KPI Label] =
+    "Target: ≤ " &
+    FORMAT([Stockout Rate Target], "0.0%") &
+    " | Gap: " &
+    FORMAT([Stockout Rate vs Target], "+0.0%;-0.0%;0.0%")
+
+[Stockout KPI Label Color] =
+    IF(
+        [Stockout Gap] > 0,
+        "#D32F2F",
+        "#2E7D32"
+    )
+
+[Stockout MoM] =
+    [Stockout Rate]
+        - [Stockout Rate PM]
+
+[Stockout Rate PM] =
+    CALCULATE(
+        [Stockout Rate],
+        DATEADD(
+            Dim_Date[Date],
+            -1,
+            MONTH
+        )
+    )
+
+[Stockout Rate Target] =
+    0.02
+
+[Stockout Rate vs Target] =
+    [Stockout Rate] - [Stockout Rate Target]
+
+[Stockout Target] =
+    0.03
+
+// Format: 0.0%;-0.0%;0.0%
+[Waste Impact %] =
+    DIVIDE(
+        [Waste Impact],
+        [Revenue]
+    )
+
+[label] =
+    "Revenue"
+
+// ======================================================================
+// INVENTORY PAGE (18 measures)
+// ======================================================================
+
+// Format: 0
+[Closing Stock] =
+    SUM(Inventory_Snapshots[ClosingStock])
+
+// Format: 0
+[Critical Inventory Segments] =
+    CALCULATE(
+        DISTINCTCOUNT(Inventory_Snapshots[ProductID]),
+        Inventory_Snapshots[Inventory Health Status] = "Critical"
+    )
+
+// Format: 0
+[Distinct Products] =
+    DISTINCTCOUNT(Fact_Orders[ProductID])
+
+// Format: 0
+[Excess Coverage Products] =
+    CALCULATE(
+        DISTINCTCOUNT(Inventory_Snapshots[ProductID]),
+        Inventory_Snapshots[Inventory Coverage Band] = "Excess"
+    )
+
+// Format: 0
+[Expired Qty] =
+    SUM(Inventory_Snapshots[ExpiredQty])
+
+// Format: 0
+[Expired Quantity] =
+    SUM(Inventory_Snapshots[ExpiredQty])
+
+// Format: 0.00%;-0.00%;0.00%
+[Expiry Risk Rate] =
+    DIVIDE(
+        CALCULATE(
+            COUNTROWS(Inventory_Snapshots),
+            Inventory_Snapshots[Expiry Risk Status] <> "Healthy"
+        ),
+        COUNTROWS(Inventory_Snapshots)
+    )
+
+// Format: 0
+[High Risk Inventory Products] =
+    CALCULATE(
+        DISTINCTCOUNT(Inventory_Snapshots[ProductID]),
+        Inventory_Snapshots[Expiry Risk Status] <> "Healthy"
+    )
+
+// Format: 0.00%;-0.00%;0.00%
+[Inventory Risk Rate] =
+    DIVIDE(
+        CALCULATE(
+            COUNTROWS(Inventory_Snapshots),
+            Inventory_Snapshots[Inventory Risk Flag] = 1
+        ),
+        COUNTROWS(Inventory_Snapshots)
+    )
+
+[Inventory Risk Score] =
+    (
+        [Stockout Rate] * 0.4 +
+        DIVIDE(
+            [Expired Quantity],
+            [Latest Stock]
+        ) * 0.3 +
+        DIVIDE(
+            [Reorder Risk Products],
+            [Distinct Products]
+        ) * 0.3
+    ) * 100
+
+[Label 5] =
+    "Closing Stock"
+
+// Format: 0
+[Latest Stock] =
+    CALCULATE(
+        SUM(Inventory_Snapshots[OpeningStock]),
+        LASTDATE(Dim_Date[Date])
+    )
+
+// Format: 0
+[Reorder Risk Products] =
+    CALCULATE(
+        DISTINCTCOUNT(
+            Inventory_Snapshots[ProductID]
+        ),
+        Inventory_Snapshots[OpeningStock]
+            <= Inventory_Snapshots[ReorderPoint]
+    )
+
+// Format: 0
+[Reorder Risk Units] =
+    CALCULATE(
+        [Closing Stock],
+        Inventory_Snapshots[ClosingStock]
+            <= Inventory_Snapshots[ReorderPoint]
+    )
+
+// Format: 0
+[Reorder Risk Warehouses] =
+    CALCULATE(
+        DISTINCTCOUNT(Inventory_Snapshots[WarehouseID]),
+        Inventory_Snapshots[ClosingStock]
+            <= Inventory_Snapshots[ReorderPoint]
+    )
+
+// Format: 0
+[Risky Inventory Volume] =
+    CALCULATE(
+        [Closing Stock],
+        Inventory_Snapshots[Inventory Risk Flag] = 1
+    )
+
+// Format: 0.00%;-0.00%;0.00%
+[Slow Moving Inventory Rate] =
+    DIVIDE(
+        CALCULATE(
+            [Closing Stock],
+            Inventory_Snapshots[Stock Movement Status] = "Slow Moving"
+        ),
+        [Closing Stock]
+    )
+
+// Format: 0
+[Slow Moving Units] =
+    CALCULATE(
+        [Closing Stock],
+        Inventory_Snapshots[Stock Movement Status] = "Slow Moving"
+    )
+
+// ======================================================================
+// INTELLIGENCE PAGE (18 measures)
+// ======================================================================
+
+[Customer Burden Score] =
+    (
+        ([Return Rate] * 100 * 0.30) +
+        ([Average Late Days]  * 0.25) +
+        ([Revenue at Risk] / [Revenue] * 100 * 0.25) +
+        ([Stockout Rate] * 100 * 0.20)
+    )
+
+[Defect Loss] =
+    [Revenue] * AVERAGE('Dim_Supplier'[Avg Defect Rate])
+
+// Format: 0.00%;-0.00%;0.00%
+[Gross Profit %] =
+    DIVIDE(
+        [Gross Profit],
+        [Revenue]
+    )
+
+[Highest Burden Segment] =
+    VAR TopSegment =
+        TOPN(
+            1,
+            ADDCOLUMNS(
+                ALL('Dim_Customer'),
+                "@Burden",
+                CALCULATE(
+                    [Customer Burden Score],
+                    ALL('Dim_Customer'),
+                    ALL('Fact_Orders'),
+                    ALL('Dim_Product'),
+                    ALL('Dim_Supplier')
+                )
+            ),
+            [@Burden], DESC,
+            'Dim_Customer'[CustomerSegment], ASC
+        )
+    
+    RETURN
+    MAXX(
+        TopSegment,
+        'Dim_Customer'[CustomerSegment]
+    )
+
+[Late Delivery Impact] =
+    [Revenue] *
+    DIVIDE([Average Late Days],10)
+
+[Lowest Stability Category] =
+    VAR LowestCategory =
+        TOPN(
+            1,
+            ADDCOLUMNS(
+                ALL('Dim_Product'[Category]),
+                "@Stability",
+                CALCULATE(
+                    [Portfolio Stability Index],
+                    ALL('Dim_Product'),
+                    ALL('Fact_Orders'),
+                    ALL('Dim_Customer'),
+                    ALL('Dim_Supplier')
+                )
+            ),
+            [@Stability], ASC,
+            'Dim_Product'[Category], ASC
+        )
+    
+    RETURN
+    MAXX(
+        LowestCategory,
+        'Dim_Product'[Category]
+    )
+
+[Most Resilient Category] =
+    VAR BestCategory =
+        TOPN(
+            1,
+            ADDCOLUMNS(
+                ALL('Dim_Product'[Category]),
+                "@Resilience",
+                CALCULATE(
+                    [Supply Chain Resilience],
+                    ALL('Dim_Product'),
+                    ALL('Fact_Orders'),
+                    ALL('Dim_Customer'),
+                    ALL('Dim_Supplier')
+                )
+            ),
+            [@Resilience], DESC,
+            'Dim_Product'[Category], ASC
+        )
+    
+    RETURN
+    MAXX(
+        BestCategory,
+        'Dim_Product'[Category]
+    )
+
+// Format: 0
+[Portfolio Stability Index] =
+    100 -
+    (
+        ([Return Rate] * 100 * 0.30) +
+        ([Waste Impact %] * 100 * 0.25) +
+        ([Stockout Rate] * 100 * 0.25) +
+        ([Average Late Days] * 5 * 0.20)
+    )
+
+[Product Vulnerability Score] =
+    (
+        ([Waste Impact %] * 100 * 0.30) +
+        ([Return Rate] * 100 * 0.20) +
+        ([Stockout Rate] * 100 * 0.20) +
+        ([Revenue at Risk] / [Revenue] * 100 * 0.15) +
+        (AVERAGE('Dim_Product'[ShelfLifeDays]) * -0.15)
+    )
+
+// Format: 0.00%;-0.00%;0.00%
+[Profit Erosion %] =
+    DIVIDE(
+        [Gross Profit] - [Risk Adjusted Profit],
+        [Gross Profit]
+    )
+
+[Return Impact] =
+    [Revenue] * [Return Rate]
+
+[Revenue Contribution %] =
+    DIVIDE(
+        [Revenue],
+        CALCULATE(
+            [Revenue],
+            ALL('Dim_Customer')
+        )
+    ) * 100
+
+[Risk Adjusted Profit] =
+    [Gross Profit]
+    -
+    [Defect Loss]
+    -
+    [Waste Cost]
+    -
+    [Return Impact]
+    -
+    [Late Delivery Impact]
+    -
+    [Revenue at Risk]
+
+[Strategic Exposure Score] =
+    (
+        ([Revenue at Risk] / [Revenue] * 100 * 0.30) +
+        ([Waste Impact %] * 100 * 0.20) +
+        ([Return Rate] * 100 * 0.20) +
+        ([Stockout Rate] * 100 * 0.15) +
+        ([Average Late Days] * 0.15)
+    )
+
+[Strategic Risk Score] =
+    VAR RiskValue =
+        (
+            ([Revenue at Risk] / [Revenue] * 100 * 0.35) +
+            ([Return Rate] * 100 * 0.20) +
+            ([Waste Impact %] * 100 * 0.20) +
+            ([Average Late Days] * 5 * 0.15) +
+            ([Stockout Rate] * 100 * 0.10)
+        )
+    
+    RETURN
+    ROUND(RiskValue,1)
+
+[Supply Chain Resilience] =
+    100 -
+    (
+        ([Revenue at Risk] / [Revenue] * 100 * 0.40) +
+        ([Stockout Rate] * 100 * 0.30) +
+        ([Average Late Days] * 5 * 0.30)
+    )
+
+[Waste Cost] =
+    [Revenue] * [Waste Impact %]
+
+[Waterfall Value] =
+    SWITCH(
+        SELECTEDVALUE('Waterfall Steps'[Impact Type]),
+    
+        "Revenue", [Revenue],
+    
+        "Defect Loss", -[Defect Loss],
+    
+        "Waste Cost", -[Waste Cost],
+    
+        "Return Impact", -[Return Impact],
+    
+        "Late Delivery Impact", -[Late Delivery Impact],
+    
+        "Revenue at Risk", -[Revenue at Risk],
+    
+        "Risk Adjusted Profit", [Risk Adjusted Profit]
+    )
